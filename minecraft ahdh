@@ -1,0 +1,120 @@
+import pygame
+import random
+import time
+
+# אתחול
+pygame.init()
+WIDTH, HEIGHT = 800, 600
+win = pygame.display.set_mode((WIDTH, HEIGHT))
+pygame.display.set_caption("דרקון יורק אש")
+
+# צבעים
+RED = (255, 0, 0)
+BLACK = (0, 0, 0)
+ORANGE = (255, 165, 0)
+GREEN = (0, 255, 0)
+WHITE = (255, 255, 255)
+
+# דרקון
+dragon = pygame.Rect(100, HEIGHT//2 - 50, 60, 60)
+lives = 3
+score = 0
+
+# אש
+fireballs = []
+last_fire_time = 0
+fire_cooldown = 1  # שניות
+
+# מפלצות
+monsters = []
+
+# שעון
+clock = pygame.time.Clock()
+font = pygame.font.SysFont(None, 36)
+
+# פונקציה ליצירת מפלצת
+def spawn_monster():
+    y = random.randint(50, HEIGHT - 50)
+    monster = pygame.Rect(WIDTH, y, 50, 50)
+    monsters.append(monster)
+
+# לולאת משחק
+run = True
+spawn_timer = 0
+game_over = False
+while run:
+    clock.tick(60)
+    win.fill(BLACK)
+
+    # אירועים
+    for event in pygame.event.get():
+        if event.type == pygame.QUIT:
+            run = False
+
+    if not game_over:
+        # תנועה
+        keys = pygame.key.get_pressed()
+        if keys[pygame.K_UP] and dragon.top > 0:
+            dragon.y -= 5
+        if keys[pygame.K_DOWN] and dragon.bottom < HEIGHT:
+            dragon.y += 5
+        if keys[pygame.K_SPACE]:
+            current_time = time.time()
+            if current_time - last_fire_time >= fire_cooldown:
+                fireballs.append(pygame.Rect(dragon.right, dragon.centery - 5, 20, 10))
+                last_fire_time = current_time
+
+        # עדכון אש
+        for fire in fireballs[:]:
+            fire.x += 10
+            if fire.x > WIDTH:
+                fireballs.remove(fire)
+
+        # יצירת מפלצות
+        spawn_timer += 1
+        if spawn_timer > 60:
+            spawn_monster()
+            spawn_timer = 0
+
+        # עדכון מפלצות
+        for monster in monsters[:]:
+            monster.x -= 3
+            if monster.right < 0:
+                monsters.remove(monster)
+            elif monster.colliderect(dragon):
+                monsters.remove(monster)
+                lives -= 1
+                if lives <= 0:
+                    game_over = True
+
+        # בדיקת פגיעות
+        for fire in fireballs[:]:
+            for monster in monsters[:]:
+                if fire.colliderect(monster):
+                    fireballs.remove(fire)
+                    monsters.remove(monster)
+                    score += 1
+                    break
+
+        # ציור
+        pygame.draw.rect(win, RED, dragon)
+        for fire in fireballs:
+            pygame.draw.rect(win, ORANGE, fire)
+        for monster in monsters:
+            pygame.draw.rect(win, GREEN, monster)
+
+        # טקסט
+        lives_text = font.render(f"חיים: {lives}", True, WHITE)
+        score_text = font.render(f"ניקוד: {score}", True, WHITE)
+        win.blit(lives_text, (10, 10))
+        win.blit(score_text, (10, 50))
+    else:
+        over_text = font.render("המשחק נגמר! לחץ ESC כדי לצאת", True, WHITE)
+        win.blit(over_text, (WIDTH//2 - 200, HEIGHT//2 - 20))
+        keys = pygame.key.get_pressed()
+        if keys[pygame.K_ESCAPE]:
+            run = False
+
+    pygame.display.update()
+
+pygame.quit()
